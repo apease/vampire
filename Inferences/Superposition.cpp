@@ -58,7 +58,8 @@ template<bool higherOrder>
 Superposition<higherOrder>::Superposition(SaturationAlgorithm& salg)
   : _salg(salg),
     _subtermIndex(salg.getGeneratingIndex<SuperpositionSubtermIndex<higherOrder>>()),
-    _lhsIndex(salg.getGeneratingIndex<SuperpositionLHSIndex>())
+    _lhsIndex(salg.getGeneratingIndex<SuperpositionLHSIndex>()),
+    _leaveArith(salg.leavesArithmeticEqualitiesToAlasca())
 {}
 
 template<bool higherOrder>
@@ -74,6 +75,9 @@ ClauseIterator Superposition<higherOrder>::generateClauses(Clause* premise)
 
     // Get clauses with a literal whose complement unifies with the rewritable subterm,
     // returns a pair with the original pair and the unification result (includes substitution)
+    // SaturationAlgorithm::leavesArithmeticEqualitiesToAlasca
+    .filter([this](pair<const Literal*, TypedTermList> const& arg)
+      { return !_leaveArith || !SaturationAlgorithm::isArithmeticSort(arg.second.sort()); })
     .flatMap([this](pair<const Literal*, TypedTermList> arg)
       { return pushPairIntoRightIterator(arg, _lhsIndex->getUwa<higherOrder>(arg.second, _salg.getOptions())); })
 
@@ -87,6 +91,8 @@ ClauseIterator Superposition<higherOrder>::generateClauses(Clause* premise)
 
   auto itb = premise->getSelectedLiteralIterator()
     // Get LHSs of all selected positive literals for superposition
+    .filter([this](const Literal* lit)
+      { return !_leaveArith || !lit->isEquality() || !SaturationAlgorithm::isArithmeticSort(lit->eqArgSort()); })
     .flatMap([this](const Literal* lit)
       { return pvi( pushPairIntoRightIterator(lit, EqHelper::getSuperpositionLHSIterator(lit, _salg.getOrdering(), _salg.getOptions())) ); })
 

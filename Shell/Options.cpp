@@ -2058,6 +2058,13 @@ Options::Options ()
        .description = "Enables the linear arithmetic demodulation rule\n",
        .tag = OptionTag::INFERENCES,
        .experimental = true})
+  , _alascaHoTakeover("alasca_ho_takeover",this,false,
+      {.short_name = "alasca_hot",
+       .description = "In higher-order problems, let ALASCA's superposition, resolution and equality factoring "
+            "replace the higher-order ones (as in first-order ALASCA). Off (default): the higher-order calculus "
+            "stays and ALASCA only adds its arithmetic rules.\n",
+       .tag = OptionTag::INFERENCES,
+       .experimental = true})
   , _alascaStrongNormalization("alasca_strong_normalziation",this,false,
       {.short_name = "alasca_sn",
        .description = "enables stronger normalizations for inequalities: \n"
@@ -2495,6 +2502,8 @@ Options::Options ()
     _viras.onlyUsefulWith(_alasca.is(equal(true)));
 
     _alascaDemodulation.onlyUsefulWith(_alasca.is(equal(true)));
+
+    _alascaHoTakeover.onlyUsefulWith(_alasca.is(equal(true)));
 
     _alascaStrongNormalization.onlyUsefulWith(_alasca.is(equal(true)));
 

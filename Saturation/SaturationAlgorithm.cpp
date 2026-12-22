@@ -226,6 +226,9 @@ std::unique_ptr<PassiveClauseContainer> makeLevel4(bool isOutermost, bool forHO,
   }
 }
 
+bool SaturationAlgorithm::leavesArithmeticEqualitiesToAlasca() const
+{ return _alascaState && env.higherOrder() && !getOptions().alascaHoTakeover(); }
+
 /**
  * Create a SaturationAlgorithm object
  *
@@ -1396,6 +1399,7 @@ void SaturationAlgorithm::addSimplifierToFront()
 SaturationAlgorithm *SaturationAlgorithm::createFromOptions(Problem& prb, const Options& opt)
 {
   bool alascaTakesOver = doesAlascaTakeOver(prb, opt);
+  bool alascaReplacesCalculus = doesAlascaReplaceCalculus(prb, opt);
 
   // For the following part, we want these two values to be synced
   ASS_EQ(env.higherOrder(), prb.isHigherOrder());
@@ -1440,11 +1444,11 @@ SaturationAlgorithm *SaturationAlgorithm::createFromOptions(Problem& prb, const 
   bool mayHaveEquality = couldEqualityArise(prb,opt);
 
   if (mayHaveEquality) {
-    if (!alascaTakesOver) { // in alasca we have a special equality factoring rule
+    if (!alascaReplacesCalculus) { // in alasca we have a special equality factoring rule
       gie->addFront(new EqualityFactoring(*res));
     }
     gie->addFront(new EqualityResolution(*res));
-    if(opt.superposition() && !alascaTakesOver){ // in alasca we have a special superposition rule
+    if(opt.superposition() && !alascaReplacesCalculus){ // in alasca we have a special superposition rule
       if (prb.isHigherOrder()) {
         gie->addFront(new Superposition<true>(*res));
       } else {
@@ -1475,7 +1479,7 @@ SaturationAlgorithm *SaturationAlgorithm::createFromOptions(Problem& prb, const 
   }
 
   gie->addFront(new Factoring(*res));
-  if (opt.binaryResolution() && !alascaTakesOver) { // in alasca we have a special resolution rule
+  if (opt.binaryResolution() && !alascaReplacesCalculus) { // in alasca we have a special resolution rule
     gie->addFront(new BinaryResolution(*res));
   }
   if (opt.unitResultingResolution() != Options::URResolution::OFF) {
@@ -1589,7 +1593,7 @@ SaturationAlgorithm *SaturationAlgorithm::createFromOptions(Problem& prb, const 
     if (opt.superposition()) {
       sgi->push(new ALASCA::Superposition(*res));
     }
-    if (opt.binaryResolution()) {
+    if (opt.binaryResolution() && alascaReplacesCalculus) {
       sgi->push(new ALASCA::BinaryResolution(*res));
     }
     sgi->push(new ALASCA::CoherenceNormalization<RatTraits>(*res));

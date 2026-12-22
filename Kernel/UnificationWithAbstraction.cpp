@@ -1347,8 +1347,16 @@ Option<AbstractionOracle::AbstractionResult> AbstractionOracle::tryAbstract(Abst
       // an arithmetic pair goes to ALASCA (which treats non-arithmetic subterms such as
       // F @ X as atoms), everything else to the higher-order oracle; a pair with a loose
       // De Bruijn index always goes to hol(), which never builds a constraint for it
+      // a flex side (F @ ..., F a variable) also goes to hol(): solving for F needs
+      // imitation, which ALASCA (to which F @ ... is an atom) cannot do
+      auto flex = [&](TermSpec const& t) {
+        auto d = au->subs().derefBound(t);
+        if (!d.isTerm() || !d.term.isApplication()) { return false; }
+        auto h = appHead(au, d);
+        return h.isSome() && h->isVar();
+      };
       bool sorts = (t1.isTerm() && t1.isSort()) || (t2.isTerm() && t2.isSort());
-      if (!sorts && (alascaInterpretedTop(*au, t1) || alascaInterpretedTop(*au, t2)) &&
+      if (!sorts && !flex(t1) && !flex(t2) && (alascaInterpretedTop(*au, t1) || alascaInterpretedTop(*au, t2)) &&
           !containsLooseDBIndexDeref(au, t1) && !containsLooseDBIndexDeref(au, t2)) {
         return uwa_floor(*au, t1, t2, Shell::Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
       }

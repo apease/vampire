@@ -23,6 +23,7 @@
 #include "Kernel/ALASCA/Index.hpp"
 #include "Shell/Options.hpp"
 #include "Lib/TypeList.hpp"
+#include "Kernel/HOL/Unifier.hpp"
 
 #define DEBUG(lvl, ...)  if (lvl < 0) { DBG(__VA_ARGS__) }
 namespace TL = Lib::TypeList;
@@ -33,6 +34,20 @@ namespace ALASCA {
 using namespace Kernel;
 using namespace Indexing;
 using namespace Saturation;
+
+/**
+ * The unifiers to apply a rule with, given the abstracting unifier @b sigma found by an
+ * index lookup. In first-order problems this is just @b sigma. In higher-order problems the
+ * constraints of @b sigma (flex-rigid pairs, arithmetic clashes) are also handed to the
+ * higher-order unifier, as for higher-order superposition (TermIndex::getUwa<true>), and
+ * each of its solutions is returned. Constraints it leaves become constraint literals.
+ */
+inline auto hoUnifiers(AbstractingUnifier& sigma)
+{
+  auto& opt = *env.options;
+  return iterTraits(HOL::AbstractingWrapper::create(sigma, opt.higherOrderUnifDepth(), opt.higherOrderUnifMaxWeight(),
+                    opt.functionExtensionality() == Shell::Options::FunctionExtensionality::ABSTRACTION));
+}
 
 template<class Rule>
 struct BinInfExtra : public InferenceExtra {
@@ -92,7 +107,7 @@ public:
         auto& rhs   = *rhs_sigma.data;
         DEBUG(0, "  rhs: ", rhs, " (", rhs.clause()->number(), ")")
         DEBUG(0, "  sigma: ", sigma)
-        for (Clause* res : iterTraits(_rule.applyRule(lhs, VarBanks::query, rhs, VarBanks::internal, sigma))) {
+        for (Clause* res : hoUnifiers(sigma).flatMap([&](AbstractingUnifier* s) { return iterTraits(_rule.applyRule(lhs, VarBanks::query, rhs, VarBanks::internal, *s)); })) {
           DEBUG(0, "    result: ", *res)
           out.push(res);
           if(env.options->proofExtra() == Options::ProofExtra::FULL)
@@ -111,7 +126,7 @@ public:
         if (lhs.clause() != premise) { // <- self application. the same one has been run already in the previous loop
           DEBUG(0, "  lhs: ", lhs, " (", lhs.clause()->number(), ")")
           DEBUG(0, "  sigma: ", sigma)
-          for (Clause* res : iterTraits(_rule.applyRule(lhs, VarBanks::internal, rhs, VarBanks::query, sigma))) {
+          for (Clause* res : hoUnifiers(sigma).flatMap([&](AbstractingUnifier* s) { return iterTraits(_rule.applyRule(lhs, VarBanks::internal, rhs, VarBanks::query, *s)); })) {
             DEBUG(0, "    result: ", *res)
             out.push(res);
             if(env.options->proofExtra() == Options::ProofExtra::FULL)
@@ -185,9 +200,9 @@ public:
         for (auto prem2_sigma : _prem2->template find<QueryBank<0, 2>>(&sigma, prem0.key())) {
           auto& prem2   = *prem2_sigma.data;
           DEBUG(0, "    prem2: ", prem2)
-          for (Clause* res : iterTraits(_rule.applyRule(prem0, bank(0), 
+          for (Clause* res : hoUnifiers(sigma).flatMap([&](AbstractingUnifier* s) { return iterTraits(_rule.applyRule(prem0, bank(0), 
                                                         prem1, bank(1), 
-                                                        prem2, bank(2), sigma))) {
+                                                        prem2, bank(2), *s)); })) {
             DEBUG(0, "      result: ", *res)
             out.push(res);
           }
@@ -208,9 +223,9 @@ public:
           for (auto prem2_sigma : _prem2->template find<QueryBank<0, 2>>(&sigma, prem0.key())) {
             auto& prem2   = *prem2_sigma.data;
             DEBUG(0, "    prem2: ", prem2)
-            for (Clause* res : iterTraits(_rule.applyRule(prem0, bank(0), 
+            for (Clause* res : hoUnifiers(sigma).flatMap([&](AbstractingUnifier* s) { return iterTraits(_rule.applyRule(prem0, bank(0), 
                                                           prem1, bank(1), 
-                                                          prem2, bank(2), sigma))) {
+                                                          prem2, bank(2), *s)); })) {
               DEBUG(0, "      result: ", *res)
               out.push(res);
             }
@@ -230,9 +245,9 @@ public:
           for (auto prem1_sigma : _prem1->template find<QueryBank<0, 1>>(&sigma, prem0.key())) {
             auto& prem1   = *prem1_sigma.data;
             DEBUG(0, "    prem1: ", prem1)
-            for (Clause* res : iterTraits(_rule.applyRule(prem0, bank(0), 
+            for (Clause* res : hoUnifiers(sigma).flatMap([&](AbstractingUnifier* s) { return iterTraits(_rule.applyRule(prem0, bank(0), 
                                                           prem1, bank(1), 
-                                                          prem2, bank(2), sigma))) {
+                                                          prem2, bank(2), *s)); })) {
               DEBUG(0, "      result: ", *res)
               out.push(res);
             }

@@ -104,6 +104,7 @@ protected:
   void handleClause(Clause* c, bool adding) override;
 private:
   const Ordering& _ord;
+  bool _leaveArith; // SaturationAlgorithm::leavesArithmeticEqualitiesToAlasca
 };
 
 class SuperpositionLHSIndex
@@ -116,6 +117,7 @@ protected:
 private:
   const Ordering& _ord;
   const Options& _opt;
+  bool _leaveArith; // SaturationAlgorithm::leavesArithmeticEqualitiesToAlasca
 };
 
 /**

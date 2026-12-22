@@ -1570,6 +1570,7 @@ public:
   bool alasca() const { return _alasca.actualValue; }
   bool viras() const { return _viras.actualValue; }
   bool alascaDemodulation() const { return _alascaDemodulation.actualValue; }
+  bool alascaHoTakeover() const { return _alascaHoTakeover.actualValue; }
   bool alascaStrongNormalization() const { return _alascaStrongNormalization.actualValue; }
   bool alascaAbstraction() const { return _alascaAbstraction.actualValue; }
   bool pushUnaryMinus() const { return _pushUnaryMinus.actualValue; }
@@ -1997,6 +1998,7 @@ private:
   BoolOptionValue _alasca;
   BoolOptionValue _viras;
   BoolOptionValue _alascaDemodulation;
+  BoolOptionValue _alascaHoTakeover;
   BoolOptionValue _alascaStrongNormalization;
   BoolOptionValue _alascaAbstraction;
   ChoiceOptionValue<ArithmeticSimplificationMode> _cancellation;

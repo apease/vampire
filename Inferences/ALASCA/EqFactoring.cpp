@@ -133,6 +133,9 @@ ClauseIterator EqFactoring::generateClauses(Clause* premise)
                        /* summand */ SelectionCriterion::NOT_LEQ,
                        /* include number vars */ false)
         .filter([](auto& s) { return s.positive(); })
+        // higher-order problems without -alasca_ho_takeover: equations of non-arithmetic sorts
+        // are left to EqualityFactoring (SaturationAlgorithm::doesAlascaReplaceCalculus)
+        .filter([](auto& s) { return !s.isUninterpreted() || !env.higherOrder() || env.options->alascaHoTakeover(); })
         // .filter([](auto& s) { return !s.isFracNum() || !s.biggerSide().isVar(); })
         .template collect<Stack>());
 
@@ -142,6 +145,9 @@ ClauseIterator EqFactoring::generateClauses(Clause* premise)
                        /* summand */ SelectionCriterion::NOT_LEQ,
                        /* include number vars */ false)
         .filter([](auto& s) { return s.positive(); })
+        // higher-order problems without -alasca_ho_takeover: equations of non-arithmetic sorts
+        // are left to EqualityFactoring (SaturationAlgorithm::doesAlascaReplaceCalculus)
+        .filter([](auto& s) { return !s.isUninterpreted() || !env.higherOrder() || env.options->alascaHoTakeover(); })
         // .filter([](auto& s) { return !s.isFracNum() || !s.biggerSide().isVar(); })
         .template collect<Stack>());
 

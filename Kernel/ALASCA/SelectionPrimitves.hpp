@@ -262,6 +262,10 @@ namespace Kernel {
     bool positive() const 
     { return literal()->isPositive(); }
 
+    /** an equation between terms of a non-arithmetic sort (not a summand of an arithmetic literal) */
+    bool isUninterpreted() const
+    { return _inner.template is<SelectedUninterpretedEquality>(); }
+
     bool isFracNum() const
     { 
       ASS(!_inner.template is<SelectedSummand>() 

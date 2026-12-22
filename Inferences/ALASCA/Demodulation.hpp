@@ -79,7 +79,7 @@ public:
       return iterTraits(cl->iterLits())
         .flatMap([cl](const Literal* lit) {
 
-          return iterTraits(vi(new NonVariableNonTypeIterator(lit)))
+          return iterTraits(rewritablePositions(lit, /*includeSelf=*/false))
             // TODO filter our things that can never be rewritten
             .map([=](auto t) { return Rhs { .term = TypedTermList(t), .ordOptimization = !(lit->isEquality() && lit->isPositive()), .clause = cl, }; })
             ;

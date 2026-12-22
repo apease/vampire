@@ -54,6 +54,9 @@ struct SuperpositionConf
                                            /* include number vars */ false)
              .filter([](auto x) { return x.literal()->isPositive(); })
              .filter([](auto& l) { return !forAnyNumTraits([&](auto n) { return n.isNumeral(l.biggerSide()); }); })
+             // higher-order problems without -alasca_ho_takeover: equations of non-arithmetic
+             // sorts are left to higher-order superposition (SaturationAlgorithm::doesAlascaReplaceCalculus)
+             .filter([](auto& l) { return !l.isUninterpreted() || !env.higherOrder() || env.options->alascaHoTakeover(); })
              .map([](auto x) { return Lhs(std::move(x)); });
     }
   };
@@ -122,7 +125,7 @@ struct SuperpositionConf
            if (term.isVar()) {
              return VirtualIterator<Out>::getEmpty();
            } else {
-             return pvi(iterTraits(vi(new NonVariableNonTypeIterator(term.term(), includeSelf)))
+             return pvi(iterTraits(rewritablePositions(term.term(), includeSelf))
                  // .filter([](auto& t) { return SortHelper::getResultSort(t) == IntTraits::sort() || shared.isAtomic(t); })
                  .filter([&](auto& t) { return shared.isAtomic(t); })
                  .map([=](auto t) { return Rhs(sel, t, inLitPlus); }))

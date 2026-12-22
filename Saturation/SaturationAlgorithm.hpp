@@ -69,6 +69,15 @@ public:
     // TODO some unit tests fail because of the second conjunct
     return opt.alasca() && prb.hasAlascaArithmetic();
   }
+  /**
+   * Does ALASCA also replace the general calculus (superposition, resolution, equality
+   * factoring)? Always in first-order problems. In higher-order problems only with
+   * -alasca_ho_takeover: by default the higher-order calculus stays and ALASCA adds its
+   * arithmetic rules (Fourier-Motzkin, arithmetic superposition, ...) next to it.
+   */
+  static bool doesAlascaReplaceCalculus(const Problem& prb, const Options& opt) {
+    return doesAlascaTakeOver(prb, opt) && (!prb.isHigherOrder() || opt.alascaHoTakeover());
+  }
 
   static SaturationAlgorithm* createFromOptions(Problem& prb, const Options& opt);
 
@@ -122,6 +131,17 @@ public:
   LiteralSelector& getLiteralSelector() const { return *_selector; }
   const PartialRedundancyHandler& parRedHandler() const { return *_partialRedundancyHandler; }
   AlascaState& alascaState() { return *_alascaState; }
+  /**
+   * Higher-order hybrid mode (see doesAlascaReplaceCalculus): ALASCA works next to the
+   * higher-order calculus and owns the equations of arithmetic sorts. Higher-order
+   * superposition then neither rewrites with them nor into arithmetic-sorted subterms:
+   * ALASCA normalises them to 0 = k1*t1 + ... and its own superposition rewrites with the
+   * maximal atom; the higher-order rule would only unify sums modulo abstraction (costly,
+   * useless).
+   */
+  bool leavesArithmeticEqualitiesToAlasca() const;
+  static bool isArithmeticSort(TermList sort)
+  { return sort == AtomicSort::intSort() || sort == AtomicSort::rationalSort() || sort == AtomicSort::realSort(); }
 
   /**
    * if an intermediate clause is derived somewhere, it still needs to be passed to this function

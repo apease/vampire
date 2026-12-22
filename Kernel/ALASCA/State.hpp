@@ -19,6 +19,23 @@
 #include "Kernel/UnificationWithAbstraction.hpp"
 
 namespace Kernel {
+
+/**
+ * The non-variable subterms of @b t that ALASCA may rewrite (superposition, demodulation).
+ * In higher-order problems these are the positions higher-order superposition uses
+ * (FirstOrderSubtermIterator): never below a lambda, so never a subterm with a loose
+ * De Bruijn index, and never the head of an application. Rewriting there would bind
+ * variables to terms whose bound variables escape their binder (unsound).
+ */
+inline VirtualIterator<const Term*> rewritablePositions(const Term* t, bool includeSelf)
+{
+  if (env.higherOrder()) {
+    auto it = new FirstOrderSubtermIterator</*insideLambdasToo=*/false>(t);
+    if (!includeSelf && !t->isLiteral() && it->hasNext()) { it->next(); }
+    return vi(it);
+  }
+  return vi(new NonVariableNonTypeIterator(t, includeSelf));
+}
   struct AlascaState 
   {
     const InequalityNormalizer _normalizer;

@@ -37,7 +37,7 @@ using namespace Inferences;
 
 template<bool higherOrder>
 SuperpositionSubtermIndex<higherOrder>::SuperpositionSubtermIndex(SaturationAlgorithm& salg)
-: TermIndex(), _ord(salg.getOrdering()) {}
+: TermIndex(), _ord(salg.getOrdering()), _leaveArith(salg.leavesArithmeticEqualitiesToAlasca()) {}
 
 template<bool higherOrder>
 void SuperpositionSubtermIndex<higherOrder>::handleClause(Clause* c, bool adding)
@@ -46,6 +46,7 @@ void SuperpositionSubtermIndex<higherOrder>::handleClause(Clause* c, bool adding
 
   for (const auto& lit : c->getSelectedLiteralIterator()) {
     for (const auto& tt : iterTraits(EqHelper::getSubtermIterator<higherOrder>(lit, _ord))) {
+      if (_leaveArith && SaturationAlgorithm::isArithmeticSort(SortHelper::getResultSort(tt))) { continue; }
       _is.handle(TermLiteralClause{ tt, lit, c }, adding);
     }
   }
@@ -55,13 +56,14 @@ template class SuperpositionSubtermIndex<false>;
 template class SuperpositionSubtermIndex<true>;
 
 SuperpositionLHSIndex::SuperpositionLHSIndex(SaturationAlgorithm& salg)
-: TermIndex(), _ord(salg.getOrdering()), _opt(salg.getOptions()) {}
+: TermIndex(), _ord(salg.getOrdering()), _opt(salg.getOptions()), _leaveArith(salg.leavesArithmeticEqualitiesToAlasca()) {}
 
 void SuperpositionLHSIndex::handleClause(Clause* c, bool adding)
 {
   TIME_TRACE("forward superposition index maintenance");
 
   for (const auto& lit : c->getSelectedLiteralIterator()) {
+    if (_leaveArith && lit->isEquality() && SaturationAlgorithm::isArithmeticSort(lit->eqArgSort())) { continue; }
     for (const auto& lhs : iterTraits(EqHelper::getSuperpositionLHSIterator(lit, _ord, _opt))) {
 	    _is.handle(TermLiteralClause{ lhs, lit, c }, adding);
     }

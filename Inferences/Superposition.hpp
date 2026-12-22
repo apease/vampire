@@ -47,6 +47,7 @@ private:
   SaturationAlgorithm& _salg;
   std::shared_ptr<SuperpositionSubtermIndex<higherOrder>> _subtermIndex;
   std::shared_ptr<SuperpositionLHSIndex> _lhsIndex;
+  bool _leaveArith; // SaturationAlgorithm::leavesArithmeticEqualitiesToAlasca
 };
 
 using SuperpositionExtra = TwoLiteralRewriteInferenceExtra;

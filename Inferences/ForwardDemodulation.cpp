@@ -49,7 +49,13 @@ template<bool higherOrder>
 ForwardDemodulation<higherOrder>::ForwardDemodulation(SaturationAlgorithm& salg)
   : _preorderedOnly(salg.getOptions().forwardDemodulation()==Options::Demodulation::PREORDERED),
     _encompassing(salg.getOptions().demodulationRedundancyCheck()==Options::DemodulationRedundancyCheck::ENCOMPASS),
-    _useTermOrderingDiagrams(salg.getOptions().forwardDemodulationTermOrderingDiagrams()),
+    // The generic term ordering diagram (Ordering::createTermOrderingDiagram) of the ALASCA
+    // orderings disagrees with the ordering itself on higher-order terms (debug assertion
+    // below, e.g. TPTP ANA046^1 with -alasca on), so higher-order problems with QKBO or
+    // LAKBO compare directly.
+    _useTermOrderingDiagrams(salg.getOptions().forwardDemodulationTermOrderingDiagrams() &&
+                             !(higherOrder && (salg.getOptions().termOrdering() == Options::TermOrdering::QKBO ||
+                                               salg.getOptions().termOrdering() == Options::TermOrdering::LAKBO))),
     _skipNonequationalLiterals(salg.getOptions().demodulationOnlyEquational()),
     _helper(salg.getOptions(), salg.getOrdering()),
     _ord(salg.getOrdering()),
