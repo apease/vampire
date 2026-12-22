@@ -847,6 +847,17 @@ std::string Literal::toString(bool reverseEquality, bool mightNeedParens) const
   }
 #endif // NICE_THEORY_OUTPUT
 
+  // In higher-order output a (first-order, interpreted) predicate literal such as
+  // $less(X,Y) is printed curried, as THF requires: ($less @ X @ Y)
+  if (env.higherOrder() && env.options->holPrinting() != Options::HPrinting::RAW && numTermArguments() > 0) {
+    std::string app = predicateName();
+    for (unsigned i = 0; i < arity(); i++) {
+      app += " @ " + nthArgument(i)->toString(/*mightNeedParens=*/true);
+    }
+    app = "(" + app + ")";
+    return polarity() ? app : "~ " + app;
+  }
+
   Stack<const TermList*> stack(64);
   std::string s = "";
   if (polarity() == 0) { /* negative polarity */

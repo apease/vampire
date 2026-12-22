@@ -180,21 +180,31 @@ void Preprocess::preprocess(Problem& prb)
   }
 
   // interpreted normalizations are not prepeared for "special" terms, thus it must happen after clausification
-  if (prb.hasInterpretedOperations() || env.signature->hasTermAlgebras()){
-    if (_options.theoryAxioms() != Options::TheoryAxiomLevel::OFF // we need to normalize before adding the theory axioms as they rely on only normalized symbols being present
-      || !_options.alasca()) { // NOTE: Alasca wouldn't need this, but then not all axioms would necessarily be added
-      { TIME_TRACE("interpreted normalisation"); InterpretedNormalizer().apply(prb); }
-    }
+  auto interpretedNormalisationAndTheoryAxioms = [&]() {
+    if (prb.hasInterpretedOperations() || env.signature->hasTermAlgebras()){
+      if (_options.theoryAxioms() != Options::TheoryAxiomLevel::OFF // we need to normalize before adding the theory axioms as they rely on only normalized symbols being present
+        || !_options.alasca()) { // NOTE: Alasca wouldn't need this, but then not all axioms would necessarily be added
+        { TIME_TRACE("interpreted normalisation"); InterpretedNormalizer().apply(prb); }
+      }
 
-    // Add theory axioms if needed
-    if(_options.theoryAxioms() != Options::TheoryAxiomLevel::OFF){
-      env.statistics->phase=ExecutionPhase::INCLUDING_THEORY_AXIOMS;
-      if (env.options->showPreprocessing())
-        std::cout << "adding theory axioms" << std::endl;
+      // Add theory axioms if needed
+      if(_options.theoryAxioms() != Options::TheoryAxiomLevel::OFF){
+        env.statistics->phase=ExecutionPhase::INCLUDING_THEORY_AXIOMS;
+        if (env.options->showPreprocessing())
+          std::cout << "adding theory axioms" << std::endl;
 
-      TIME_TRACE("theory axioms");
-      TheoryAxioms(prb).apply();
+        TIME_TRACE("theory axioms");
+        TheoryAxioms(prb).apply();
+      }
     }
+  };
+
+  // In higher-order input with arithmetic (THF + TFA), the parse-level lambdas are
+  // special terms that the term transformers cannot enter; FOOLElimination turns them
+  // into ordinary (De Bruijn) terms, so normalise and add theory axioms after it.
+  const bool interpretedAfterFOOL = prb.isHigherOrder();
+  if (!interpretedAfterFOOL) {
+    interpretedNormalisationAndTheoryAxioms();
   }
 
   if (prb.hasFOOL() || prb.isHigherOrder()) {
@@ -205,6 +215,10 @@ void Preprocess::preprocess(Problem& prb)
       TIME_TRACE("FOOL elimination");
       FOOLElimination().apply(prb);
     }
+  }
+
+  if (interpretedAfterFOOL) {
+    interpretedNormalisationAndTheoryAxioms();
   }
 
   (void)prb.getProperty();

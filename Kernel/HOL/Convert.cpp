@@ -71,8 +71,19 @@ static TermList termToNameless(TermList term, const VarToIndexMap& map) {
     }
   }
 
-  if (!t->isApplication())
+  if (!t->isApplication()) {
+    // a first-order interpreted arithmetic term, $sum(a, b) (see Kernel/HOL/Arithmetic.hpp):
+    // its arguments may contain bound variables and lambdas, so convert them too
+    if (!t->isSort() && t->numTermArguments() > 0 &&
+        env.signature->getFunction(t->functor())->interpreted()) {
+      Stack<TermList> args;
+      for (unsigned i = 0; i < t->arity(); i++) {
+        args.push(termToNameless(*t->nthArgument(i), map));
+      }
+      return TermList(Term::create(t->functor(), args));
+    }
     return term;
+  }
 
   //must be of the form app(s1, s2, arg1, arg2)
   auto s1 = *t->nthArgument(0);

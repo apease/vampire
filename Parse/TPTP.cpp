@@ -40,6 +40,7 @@
 #include "Shell/Rectify.hpp"
 
 #include "Parse/TPTP.hpp"
+#include "Kernel/HOL/Arithmetic.hpp"
 
 using namespace std;
 using namespace Lib;
@@ -1618,10 +1619,13 @@ void TPTP::holFormula()
   case T_TYPE_QUANT:
     USER_ERROR("At the moment Vampire HOL only supports type quantification (!>) in type declarations, not in formulas");
 
-  case T_STRING:
   case T_INT:
   case T_RAT:
-  case T_REAL://TODO update for HOL - AYB
+  case T_REAL:
+    // a numeral is a THF term like any constant (see holTerm)
+    _states.push(HOL_TERM);
+    return;
+  case T_STRING://TODO update for HOL - AYB
     _states.push(END_EQ);
     _states.push(TERM);
     _states.push(MID_EQ);
@@ -1697,14 +1701,38 @@ void TPTP::holTerm()
       return;
     }
 
+    case T_INTEGER_TYPE:
+      _termLists.push(AtomicSort::intSort());
+      return;
+    case T_RATIONAL_TYPE:
+      _termLists.push(AtomicSort::rationalSort());
+      return;
     case T_REAL_TYPE:
-    case T_RATIONAL_TYPE: 
-    case T_STRING:
+      _termLists.push(AtomicSort::realSort());
+      return;
+
     case T_INT:
     case T_REAL:
     case T_RAT: {
-      USER_ERROR("Vampire higher-order is currently not compatible with theory reasoning");
-    }  
+      unsigned number;
+      switch (tok.tag) {
+        case T_INT:
+          number = addNumeralConstant<IntegerConstantType>(tok.content);
+          break;
+        case T_REAL:
+          number = addNumeralConstant<RealConstantType>(tok.content);
+          break;
+        default:
+          number = addNumeralConstant<RationalConstantType>(tok.content);
+          break;
+      }
+      _termLists.push(TermList(Term::createConstant(number)));
+      break;
+    }
+
+    case T_STRING: {
+      USER_ERROR("Vampire higher-order does not support distinct objects (strings)");
+    }
 
     case T_AND:
     case T_OR:
@@ -1723,7 +1751,12 @@ void TPTP::holTerm()
         USER_ERROR("$distinct is not supported in thf");
       }
       if(name.at(0) == '$'){
-        USER_ERROR("Vampire higher-order is currently not compatible with theory reasoning");
+        if (HOL::arith::isArithName(name)) {
+          // overloaded: resolved to a sort-specific proxy once its argument sort is known
+          _termLists.push(HOL::arith::pendingMarker(name));
+          break;
+        }
+        USER_ERROR("Vampire higher-order does not support the symbol " + name);
       }
       readTypeArgs(arity);
       _termLists.push(createFunctionApplication(name, arity)); // arity
@@ -2090,6 +2123,24 @@ switch (tag) {
   * @since 05/11/2017 Manchester
   * @author Ahmed Bhayat
   */
+/**
+ * Resolve the pending arithmetic symbol @b marker used where a value of sort
+ * @b expected is required: its first argument sort is the domain of @b expected.
+ */
+TermList TPTP::resolvePendingFromExpectedSort(TermList marker, TermList expected)
+{
+  if (!expected.isArrowSort()) {
+    USER_ERROR("the arithmetic symbol " + HOL::arith::pendingName(marker) +
+               " is used where a value of the non-functional sort " + expected.toString() + " is expected");
+  }
+  TermList resolved = HOL::arith::resolve(marker, *expected.term()->nthArgument(0));
+  if (sortOf(resolved) != expected) {
+    USER_ERROR("the arithmetic symbol " + HOL::arith::pendingName(marker) + " has sort " +
+               sortOf(resolved).toString() + ", but " + expected.toString() + " is expected");
+  }
+  return resolved;
+}
+
 void TPTP::endApp()
 {
   if(_lastPushed == FORM){
@@ -2098,7 +2149,17 @@ void TPTP::endApp()
   TermStack args;
   TermList rhs = _termLists.pop();
   TermList lhs = _termLists.pop();
+  if (HOL::arith::isPendingMarker(lhs)) {
+    if (HOL::arith::isPendingMarker(rhs)) {
+      USER_ERROR("cannot determine the numeric sort of " + HOL::arith::pendingName(rhs) +
+                 " in the application of " + HOL::arith::pendingName(lhs));
+    }
+    lhs = HOL::arith::resolve(lhs, sortOf(rhs));
+  }
   TermList lhsSort = sortOf(lhs);
+  if (HOL::arith::isPendingMarker(rhs) && lhsSort.isArrowSort()) {
+    rhs = resolvePendingFromExpectedSort(rhs, *lhsSort.term()->nthArgument(0));
+  }
   if (!lhsSort.isArrowSort()) {
     USER_ERROR("sort mismatch in the application " + lhs.toString() + " @ " + rhs.toString() +
                ": " + lhs.toString() + " has the non-functional sort " + lhsSort.toString());
@@ -3350,6 +3411,11 @@ void TPTP::endEquality()
 
   TermList rhs = _termLists.pop();
   TermList lhs = _termLists.pop();
+  if (HOL::arith::isPendingMarker(lhs) && !HOL::arith::isPendingMarker(rhs)) {
+    lhs = resolvePendingFromExpectedSort(lhs, sortOf(rhs));
+  } else if (HOL::arith::isPendingMarker(rhs) && !HOL::arith::isPendingMarker(lhs)) {
+    rhs = resolvePendingFromExpectedSort(rhs, sortOf(lhs));
+  }
 
   if (sortOf(rhs) != sortOf(lhs)) {
     TermList rsort = sortOf(rhs); 
@@ -3942,6 +4008,8 @@ void TPTP::endFof()
   skipToRPAR();
   consumeToken(T_DOT);
 
+  // parser variables of this unit are numbered 0 .. _vars.size()-1
+  const unsigned firstFreshVar = _vars.size();
   _vars.reset();
   // fof/tff/thf formulas must be closed, cnf ones may have free variables;
   // tcf is both closed and a clause
@@ -3964,6 +4032,15 @@ void TPTP::endFof()
   // A full walk of the formula, once per non-CNF unit, purely to reject an input error
   if (mustBeClosed && TIME_TRACE_EXPR("tptp closure check", freeVariables(f))) {
     USER_ERROR("unquantified variable detected for a formula named '",nm,"'");
+  }
+
+  if (_isThf && HOL::arith::used()) {
+    Stack<Formula*> bridges;
+    f = HOL::arith::convert(f, bridges, firstFreshVar);
+    while (bridges.isNonEmpty()) {
+      Unit* b = new FormulaUnit(bridges.pop(), Inference(TheoryAxiom(InferenceRule::THF_ARITHMETIC_BRIDGE_AXIOM)));
+      _units.pushBack(b);
+    }
   }
 
   Unit *unit, *original;

@@ -508,6 +508,8 @@ set(SOURCES
     Kernel/Unit.hpp
     Kernel/HOL/HOL.cpp
     Kernel/HOL/HOL.hpp
+    Kernel/HOL/Arithmetic.cpp
+    Kernel/HOL/Arithmetic.hpp
     Kernel/HOL/Create.cpp
     Kernel/HOL/Convert.cpp
     Kernel/HOL/Reduce.cpp

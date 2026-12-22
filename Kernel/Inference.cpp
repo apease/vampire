@@ -965,6 +965,8 @@ std::string Kernel::ruleName(InferenceRule rule)
     return "term_algebra_subterm_transitivity_axiom";
   case InferenceRule::FUNCTIONAL_EXTENSIONALITY_AXIOM:
     return "functional_extensionality_axiom";
+  case InferenceRule::THF_ARITHMETIC_BRIDGE_AXIOM:
+    return "thf_arithmetic_bridge_axiom";
     /* this cases are no actual inference rules but only markeres to separatea groups of rules */
   case InferenceRule::GENERIC_FORMULA_CLAUSE_TRANSFORMATION:
   case InferenceRule::GENERIC_FORMULA_CLAUSE_TRANSFORMATION_LAST:

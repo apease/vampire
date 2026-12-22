@@ -574,6 +574,9 @@ enum class InferenceRule : unsigned char {
   INT_DB_DOWN_INDUCTION_AXIOM,
 
   FUNCTIONAL_EXTENSIONALITY_AXIOM,
+  /** ![X,Y]: ((proxy @ X @ Y) <=> $less(X,Y)): ties a curried THF arithmetic
+      predicate proxy to the interpreted predicate (Kernel/HOL/Arithmetic.hpp) */
+  THF_ARITHMETIC_BRIDGE_AXIOM,
 
   /** the last theory axiom marker --
     axioms between THEORY_AXIOM and GENERIC_THEORY_AXIOM_LAST will be automatically making their respective clauses isTheoryAxiom() true */

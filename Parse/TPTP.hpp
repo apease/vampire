@@ -813,6 +813,7 @@ private:
   //pretty nasty and don't follow the philosophy of the parser. However, they should
   //not impact standard parsing functions in any way.
   void endApp();
+  TermList resolvePendingFromExpectedSort(TermList marker, TermList expected);
   void holFormula();
   void endHolFormula();
   void holTerm();

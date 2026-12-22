@@ -135,7 +135,10 @@ void TermSharing::computeAndSetSharedTermData(Term* t)
     t->setHasLambda(hasLambda);
     t->setInterpretedConstantsPresence(hasInterpretedConstants);
 
-    ASS_REP(!env.higherOrder() || t->isApplication() || t->isLambdaTerm() || !t->numTermArguments(), "HO term " + t->toString() + " is not appified");
+    // interpreted arithmetic symbols are the one exception: they occur only fully
+    // applied, first-order style (see Kernel/HOL/Arithmetic.hpp)
+    ASS_REP(!env.higherOrder() || t->isApplication() || t->isLambdaTerm() || !t->numTermArguments() ||
+            env.signature->getFunction(t->functor())->interpreted(), "HO term " + t->toString() + " is not appified");
 
     //poly function works for mono as well, but is slow
     //it is fine to use for debug

@@ -20,6 +20,7 @@
 #include "Kernel/Clause.hpp"
 #include "Kernel/Formula.hpp"
 #include "Kernel/TermIterators.hpp"
+#include "Kernel/HOL/Arithmetic.hpp"
 
 using IndexVarStack = Stack<std::pair<unsigned, unsigned>>;
 using Kernel::Term;
@@ -175,7 +176,10 @@ static std::string toStringAux(const Term& term, bool mightNeedParens, IndexVarS
       }
     }
 
-    if (!foundProxy) {
+    if (!foundProxy && HOL::arith::isProxy(head.term()->functor())) {
+      // a curried THF arithmetic proxy prints as the TPTP symbol it stands for
+      headStr = HOL::arith::proxyTptpName(head.term()->functor());
+    } else if (!foundProxy) {
       headStr = head.term()->functionName();
       if (head.deBruijnIndex().isSome())
         headStr = headStr + "_" + Int::toString(head.deBruijnIndex().unwrap());
