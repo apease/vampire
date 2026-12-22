@@ -48,7 +48,12 @@ struct UnificationNode
     bool rigidRigid() const { return _lhead.isTerm() && _rhead.isTerm(); }
     bool flexRigid() const { return !flexFlex() && !rigidRigid(); }
     bool shouldAbstract(bool funcExt) const
-    { return (_sort.isBoolSort() && (_lhead.isProxy() || _rhead.isProxy())) || (funcExt && _sort.isArrowSort()); }
+    { return (_sort.isBoolSort() && (_lhead.isProxy() || _rhead.isProxy())) || (funcExt && _sort.isArrowSort())
+          || arithmeticClash(); }
+
+    /** In hol_alasca mode, a clash between arithmetic terms (2 vs 1+1, X+1 vs 1+Y) is
+     *  left as a constraint for ALASCA instead of failing (Kernel/HOL/Arithmetic.hpp). */
+    bool arithmeticClash() const;
 
     static bool derefHead(TermList& head, TermList& side, const Substitution& subs);
     void normalize(const Substitution& subs);

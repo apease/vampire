@@ -159,6 +159,7 @@ Clause* ChoiceDefinitionISE::simplify(Clause* c)
 
 bool ChoiceDefinitionISE::isPositive(const Literal* lit)
 {
+  if (!lit->isEquality()) return false; // an interpreted arithmetic atom
   auto [lhs, rhs] = lit->eqArgs();
   if(!HOL::isBool(lhs) && !HOL::isBool(rhs)){ return false; }
   if(HOL::isBool(lhs) && HOL::isBool(rhs)){ return false; }
@@ -173,6 +174,7 @@ bool ChoiceDefinitionISE::isPositive(const Literal* lit)
 
 bool ChoiceDefinitionISE::isNegative(const Literal* lit)
 {
+  if (!lit->isEquality()) return false; // an interpreted arithmetic atom
   auto [lhs, rhs] = lit->eqArgs();
   if(!HOL::isBool(lhs) && !HOL::isBool(rhs)){ return false; }
   if(HOL::isBool(lhs) && HOL::isBool(rhs)){ return false; }
@@ -312,6 +314,7 @@ Clause* TautologyDeletionISE2::simplify(Clause* c)
 
   for(unsigned i = 0; i < c->length(); i++){
     auto lit = (*c)[i];
+    if (!lit->isEquality()) continue; // an interpreted arithmetic atom (Kernel/HOL/Arithmetic.hpp)
     auto [lhs, rhs] = lit->eqArgs();
     if(!lit->polarity() && HOL::isBool(lhs) && HOL::isBool(rhs) &&
       (HOL::isTrue(lhs) != HOL::isTrue(rhs))){

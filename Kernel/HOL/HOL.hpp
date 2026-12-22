@@ -58,6 +58,16 @@ TermList getHeadAndArgs(TermList term, TermStack &args);
  */
 bool pushInterpretedArgs(TermList head, TermStack& args);
 
+/**
+ * Is @b functor a first-order arithmetic function symbol: an interpreted one ($sum, ...)
+ * or one of ALASCA's linear-multiplication symbols (k * t written k(t))? Such symbols
+ * are the only ones applied first-order style in HOL (Kernel/HOL/Arithmetic.hpp).
+ */
+inline bool isFirstOrderArithSymbol(unsigned functor) {
+  auto sym = env.signature->getFunction(functor);
+  return sym->interpreted() || sym->linMul();
+}
+
 /** Is @b t a first-order interpreted arithmetic term with term arguments, $sum(a, b)? */
 bool isInterpretedHead(TermList t);
 

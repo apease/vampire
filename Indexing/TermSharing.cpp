@@ -14,6 +14,7 @@
  * @since 28/12/2007 Manchester
  */
 
+#include "Kernel/HOL/HOL.hpp"
 #include "Forwards.hpp"
 
 #include "Lib/Environment.hpp"
@@ -91,6 +92,15 @@ void TermSharing::computeAndSetSharedTermData(Term* t)
         .map([](unsigned v) { return v-1; }))); // decrement rest
     } else if (t->isApplication()) {
       t->setFreeDBIndices(t->termArg(0).freeDBIndices()->getUnion(t->termArg(1).freeDBIndices()));
+    } else if (t->numTermArguments() > 0) {
+      // a first-order term with term arguments, in HOL the interpreted arithmetic terms
+      // $sum(a, b) (Kernel/HOL/Arithmetic.hpp): its arguments' free indices are its own.
+      // Without this, $sum(db0, 2) under a lambda looks closed to every loose-index check.
+      const SharedSet<unsigned>* fi = SharedSet<unsigned>::getEmpty();
+      for (unsigned i = 0; i < t->numTermArguments(); i++) {
+        fi = fi->getUnion(t->termArg(i).freeDBIndices());
+      }
+      t->setFreeDBIndices(fi);
     }
 
     for (unsigned i = 0; i < t->arity(); i++) {
@@ -138,7 +148,7 @@ void TermSharing::computeAndSetSharedTermData(Term* t)
     // interpreted arithmetic symbols are the one exception: they occur only fully
     // applied, first-order style (see Kernel/HOL/Arithmetic.hpp)
     ASS_REP(!env.higherOrder() || t->isApplication() || t->isLambdaTerm() || !t->numTermArguments() ||
-            env.signature->getFunction(t->functor())->interpreted(), "HO term " + t->toString() + " is not appified");
+            HOL::isFirstOrderArithSymbol(t->functor()), "HO term " + t->toString() + " is not appified");
 
     //poly function works for mono as well, but is slow
     //it is fine to use for debug

@@ -89,6 +89,21 @@ void UnificationNode::Constraint::normalize(const Substitution& subs)
   _rhead = _rhs.head();
 }
 
+bool UnificationNode::Constraint::arithmeticClash() const
+{
+  if (env.options->unificationWithAbstraction() != Shell::Options::UnificationWithAbstraction::HOL_ALASCA) {
+    return false;
+  }
+  if (!(_sort == AtomicSort::intSort() || _sort == AtomicSort::rationalSort() || _sort == AtomicSort::realSort())) {
+    return false;
+  }
+  auto arith = [](TermList head) {
+    return head.isTerm() && !head.term()->isSort() && head.deBruijnIndex().isNone() &&
+           HOL::isFirstOrderArithSymbol(head.term()->functor());
+  };
+  return (arith(_lhead) || arith(_rhead)) && !_lhs.containsLooseDBIndex() && !_rhs.containsLooseDBIndex();
+}
+
 // Node
 
 UnificationNode::UnificationNode(Stack<UnificationNode::Constraint> cons, unsigned nextVar, bool funcExt)

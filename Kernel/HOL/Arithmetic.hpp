@@ -68,6 +68,15 @@ std::string proxyTptpName(unsigned functor);
  */
 Formula* convert(Formula* f, Lib::Stack<Formula*>& bridges, unsigned firstFreshVar);
 
+/**
+ * The curried proxy application (proxy @ a1 @ ... @ an) standing for the interpreted
+ * arithmetic atom @b lit (positive form; @b args already converted), for when a literal
+ * has to become a $o term (lambda conversion of a formula, lazy clausification).
+ * Creates the proxy if needed; its bridge axiom exists if the predicate occurred in the
+ * input (see convert), otherwise the term is merely uninterpreted (sound).
+ */
+TermList proxyApplication(const Literal* lit, const Lib::Stack<TermList>& args);
+
 /** Has any arithmetic symbol been seen in THF input? */
 bool used();
 

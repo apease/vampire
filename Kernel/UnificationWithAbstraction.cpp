@@ -13,6 +13,7 @@
  *
  */
 
+#include "Kernel/HOL/HOL.hpp"
 #include "Lib/Output.hpp"
 #include "Debug/Assertion.hpp"
 #include "Lib/Backtrackable.hpp"
@@ -226,7 +227,8 @@ bool AbstractionOracle::canAbstract(AbstractingUnifier* au, TermSpec const& t1, 
     case Shell::Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR:
     case Shell::Options::UnificationWithAbstraction::ALASCA_ONE_INTERP:
     case Shell::Options::UnificationWithAbstraction::FUNC_EXT:
-    case Shell::Options::UnificationWithAbstraction::HOL: {
+    case Shell::Options::UnificationWithAbstraction::HOL:
+    case Shell::Options::UnificationWithAbstraction::HOL_ALASCA: {
       ASSERTION_VIOLATION_REP(Output::cat(_mode, " should be handled in AbstractionOracle::tryAbstract"))
     }
     case Shell::Options::UnificationWithAbstraction::AUTO: {
@@ -252,6 +254,18 @@ Option<TermSpec> appHead(AbstractingUnifier* au, TermSpec t)
     break;
   }
   return some(t);
+}
+
+/** Is @b t (dereferenced) headed by an ALASCA arithmetic symbol: +, a numeral, k*, floor? */
+static bool alascaInterpretedTop(AbstractingUnifier& au, TermSpec const& t0)
+{
+  auto& t = au.subs().derefBound(t0);
+  if (t.isVar() || t.isSort()) return false;
+  auto f = t.functor();
+  return forAnyNumTraits([&](auto n) -> bool {
+      using ASig = AlascaSignature<decltype(n)>;
+      return ASig::isAdd(f) || ASig::isOne(f) || ASig::isNumeral(t.term) || ASig::isFloor(f) || ASig::isLinMul(f);
+  });
 }
 
 /**
@@ -346,7 +360,7 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
   }
   // only a first-order interpreted arithmetic term $sum(a, b) has term arguments here
   // (Kernel/HOL/Arithmetic.hpp); unifying them syntactically is sound
-  ASS(h1->nTermArgs() == 0 || env.signature->getFunction(h1->functor())->interpreted());
+  ASS(h1->nTermArgs() == 0 || HOL::isFirstOrderArithSymbol(h1->functor()));
   // unify all args (type arguments, and the term arguments of an interpreted term)
   for (unsigned i = 0; i < h1->nAllArgs(); i++) {
     auto h1s = h1->anyArg(i);
@@ -1329,6 +1343,17 @@ Option<AbstractionOracle::AbstractionResult> AbstractionOracle::tryAbstract(Abst
     case Shell::Options::UnificationWithAbstraction::HOL: {
       return hol(au, t1, t2, _funcExt);
     }
+    case Shell::Options::UnificationWithAbstraction::HOL_ALASCA: {
+      // an arithmetic pair goes to ALASCA (which treats non-arithmetic subterms such as
+      // F @ X as atoms), everything else to the higher-order oracle; a pair with a loose
+      // De Bruijn index always goes to hol(), which never builds a constraint for it
+      bool sorts = (t1.isTerm() && t1.isSort()) || (t2.isTerm() && t2.isSort());
+      if (!sorts && (alascaInterpretedTop(*au, t1) || alascaInterpretedTop(*au, t2)) &&
+          !containsLooseDBIndexDeref(au, t1) && !containsLooseDBIndexDeref(au, t2)) {
+        return uwa_floor(*au, t1, t2, Shell::Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
+      }
+      return hol(au, t1, t2, _funcExt);
+    }
     case Shell::Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR: {
       return uwa_floor(*au, t1, t2, _mode);
     }
@@ -1447,7 +1472,8 @@ Option<Recycled<Stack<unsigned>>> AbstractingUnifier::unifiableSymbols(SymbolId 
     case Options::UnificationWithAbstraction::ALL:
     case Options::UnificationWithAbstraction::GROUND:
     case Options::UnificationWithAbstraction::FUNC_EXT:
-    case Options::UnificationWithAbstraction::HOL: {
+    case Options::UnificationWithAbstraction::HOL:
+    case Options::UnificationWithAbstraction::HOL_ALASCA: {
       return anything();
     }
     case Options::UnificationWithAbstraction::ALASCA_CAN_ABSTRACT:

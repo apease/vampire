@@ -73,7 +73,7 @@ ClauseIterator ImitateProject::generateClauses(Clause* premise)
 {
   return pvi(premise->getSelectedLiteralIterator()
     .filter([](const Literal* l) {
-      ASS(l->isEquality());
+      // false for an interpreted arithmetic atom, which is not an equation
       return l->isFlexRigid() && !l->polarity();
       // TODO decide whether to keep check below (see NegExt)
       /*&& !SortHelper::getEqualityArgumentSort(l).isArrowSort()*/;

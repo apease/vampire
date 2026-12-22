@@ -530,9 +530,10 @@ float HoFeaturesMultiSplitPassiveClauseContainer::evaluateFeature(Clause* cl) co
   // calculate the number of higher-order features (applied variable and lambdas) in the clause
   unsigned res = 0;
   for (const auto& lit : *cl){
-    auto [lhs, rhs] = lit->eqArgs();
-    res = res + numOfAppVarsAndLambdas(lhs, _lambdaWeight, _appliedVarWeight)
-              + numOfAppVarsAndLambdas(rhs, _lambdaWeight, _appliedVarWeight);
+    // all arguments: both sides of an equation, or those of an arithmetic atom
+    for (unsigned i = 0; i < lit->arity(); i++) {
+      res = res + numOfAppVarsAndLambdas(*lit->nthArgument(i), _lambdaWeight, _appliedVarWeight);
+    }
   }
   return res;
 }

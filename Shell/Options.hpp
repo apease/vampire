@@ -396,7 +396,13 @@ public:
     ALASCA_MAIN,
     ALASCA_MAIN_FLOOR,
     HOL,
+    /** HOL for everything but arithmetic, ALASCA_MAIN_FLOOR for arithmetic pairs
+     *  (THF with TFA arithmetic, see Kernel/HOL/Arithmetic.hpp) */
+    HOL_ALASCA,
   };
+  /** Does @b u use the higher-order oracle (and so the higher-order unifier)? */
+  static bool isHolUwa(UnificationWithAbstraction u)
+  { return u == UnificationWithAbstraction::HOL || u == UnificationWithAbstraction::HOL_ALASCA; }
   friend std::ostream& operator<<(std::ostream& out, UnificationWithAbstraction const& self)
   {
     switch (self) {
@@ -413,6 +419,7 @@ public:
       case UnificationWithAbstraction::ALASCA_MAIN:         return out << "alasca_main";
       case UnificationWithAbstraction::ALASCA_MAIN_FLOOR:   return out << "alasca_floor";
       case UnificationWithAbstraction::HOL:               return out << "hol";
+      case UnificationWithAbstraction::HOL_ALASCA:        return out << "hol_alasca";
     }
     ASSERTION_VIOLATION
   }

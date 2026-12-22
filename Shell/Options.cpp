@@ -1573,7 +1573,7 @@ Options::Options ()
   #endif
   , _unificationWithAbstraction("unification_with_abstraction",this,
                                       UnificationWithAbstraction::AUTO,
-                                      {"auto","off","interpreted_only","one_side_interpreted","one_side_constant","all","ground", "func_ext", "alasca_one_interp", "alasca_can_abstract", "alasca_main", "alasca_main_floor", "hol"},
+                                      {"auto","off","interpreted_only","one_side_interpreted","one_side_constant","all","ground", "func_ext", "alasca_one_interp", "alasca_can_abstract", "alasca_main", "alasca_main_floor", "hol", "hol_alasca"},
       {.short_name = "uwa",
        .description = "During unification, if two terms s and t fail to unify we will introduce a constraint s!=t and carry on. For example, "
       "resolving p(1) \\/ C with ~p(a+2) would produce C \\/ 1 !=a+2. This is controlled by a check on the terms. The expected "
@@ -3756,8 +3756,17 @@ void Options::resolveAwayAutoValues(const Problem& prb)
   if (unificationWithAbstraction() == Options::UnificationWithAbstraction::AUTO) {
     if (alasca() && prb.hasAlascaArithmetic() &&
       !partialRedundancyCheck()) { // TODO: Marton is planning a PR that will remove this constraint
-      setUWA(Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
+      if (prb.isHigherOrder()) {
+        // THF with arithmetic: arithmetic pairs to ALASCA, all others to the HOL oracle
+        setUWA(Options::UnificationWithAbstraction::HOL_ALASCA);
+        setUWAFPI(true);
+      } else {
+        setUWA(Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
+      }
     } else if (prb.isHigherOrder()) {
+      // HOL_ALASCA (arithmetic pairs abstracted ALASCA-style) is available with
+      // -uwa hol_alasca, but is not the default: on the THF arithmetic corpus and the
+      // TPTP THF problems with arithmetic it was not better overall (see THAVamp/PLAN.md)
       setUWA(Options::UnificationWithAbstraction::HOL);
       setUWAFPI(true);
     } else {
@@ -3771,6 +3780,8 @@ void Options::resolveAwayAutoValues(const Problem& prb)
       std::cout << "WARNING: ignoring unification_with_abstraction=hol as problem is first-order" << std::endl;
     }
     setUWA(Options::UnificationWithAbstraction::OFF);
+  } else if (unificationWithAbstraction() == Options::UnificationWithAbstraction::HOL_ALASCA && !prb.isHigherOrder()) {
+    setUWA(Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
   }
 }
 

@@ -213,6 +213,9 @@ public:
         const ProxyInfo* p = _termDepth == 0 ? proxyOf(head) : nullptr;
         if (p) {
           if (p->predicate && layers.size() == p->argSorts.size()) {
+            // the bridge axiom is issued here too: preprocessing may later need to turn
+            // this literal back into a $o term (lazy clausification), as the proxy
+            bridgeAxiom(head.term()->functor(), *p, _bridges);
             std::vector<TermList> args;
             for (auto& l : layers) args.push_back(term(l.arg));
             return new AtomicFormula(Literal::create(p->interpreted, args.size(), true, args.data()));
@@ -373,6 +376,32 @@ TermList resolve(TermList marker, TermList argSort)
   proxies[proxy] = p;
   proxyBySort[key] = proxy;
   return TermList(Term::createConstant(proxy));
+}
+
+TermList proxyApplication(const Literal* lit, const Stack<TermList>& args)
+{
+  ASS(!lit->isEquality());
+  unsigned pred = lit->functor();
+  // a known proxy for this interpreted predicate?
+  for (auto& [proxy, p] : proxies) {
+    if (p.predicate && p.interpreted == pred) {
+      return proxyChain(proxy, p, std::vector<TermList>(args.begin(), args.end()));
+    }
+  }
+  // otherwise create one from the predicate's interpretation and argument sort
+  Interpretation itp = theory->interpretPredicate(pred);
+  for (const Entry& e : table()) {
+    if (!e.predicate) continue;
+    TermList sort;
+    if (e.onInt == itp) sort = AtomicSort::intSort();
+    else if (e.onRat == itp) sort = AtomicSort::rationalSort();
+    else if (e.onReal == itp) sort = AtomicSort::realSort();
+    else continue;
+    TermList proxy = resolve(pendingMarker(e.name), sort);
+    unsigned f = proxy.term()->functor();
+    return proxyChain(f, proxies[f], std::vector<TermList>(args.begin(), args.end()));
+  }
+  USER_ERROR("cannot express the arithmetic literal " + lit->toString() + " as a higher-order term");
 }
 
 bool isProxy(unsigned functor)

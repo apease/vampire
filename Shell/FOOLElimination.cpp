@@ -215,6 +215,19 @@ Formula* FOOLElimination::convertToProxified(Formula* formula) {
     // don't proxify the equality itself, as this blocks
     // definition rewriting which really harms performance
     auto literal = formula->literal();
+    if (!literal->isEquality()) {
+      // an interpreted arithmetic atom $less(a, b) (Kernel/HOL/Arithmetic.hpp):
+      // keep it a literal, convert its arguments
+      Stack<TermList> args;
+      for (unsigned i = 0; i < literal->arity(); i++) {
+        args.push(HOL::convert::toNameless(*literal->nthArgument(i)));
+      }
+      processedFormula = new AtomicFormula(Literal::create(literal, args.begin()));
+      if (env.options->showPreprocessing()) {
+        reportProcessed(formula->toString(), processedFormula->toString());
+      }
+      return processedFormula;
+    }
     auto [lhs, rhs] = literal->eqArgs();
     lhs = HOL::convert::toNameless(lhs);
     rhs = HOL::convert::toNameless(rhs);

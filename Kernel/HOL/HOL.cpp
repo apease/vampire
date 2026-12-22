@@ -293,7 +293,7 @@ bool HOL::isInterpretedHead(TermList head) {
   if (!head.isTerm()) return false;
   const Term* t = head.term();
   return !(t->isSpecial() || t->isSort() || t->isLiteral() || t->isApplication() || t->isLambdaTerm() ||
-           t->numTermArguments() == 0 || !env.signature->getFunction(t->functor())->interpreted());
+           t->numTermArguments() == 0 || !isFirstOrderArithSymbol(t->functor()));
 }
 
 bool HOL::pushInterpretedArgs(TermList head, TermStack& args) {

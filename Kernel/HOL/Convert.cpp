@@ -16,6 +16,7 @@
 #include "Kernel/Connective.hpp"
 #include "Kernel/Formula.hpp"
 #include "Kernel/HOL/HOL.hpp"
+#include "Kernel/HOL/Arithmetic.hpp"
 
 using IndexSortPair = std::pair<int, TermList>;
 using VarToIndexMap = std::unordered_map<unsigned, IndexSortPair>;
@@ -75,7 +76,7 @@ static TermList termToNameless(TermList term, const VarToIndexMap& map) {
     // a first-order interpreted arithmetic term, $sum(a, b) (see Kernel/HOL/Arithmetic.hpp):
     // its arguments may contain bound variables and lambdas, so convert them too
     if (!t->isSort() && t->numTermArguments() > 0 &&
-        env.signature->getFunction(t->functor())->interpreted()) {
+        HOL::isFirstOrderArithSymbol(t->functor())) {
       Stack<TermList> args;
       for (unsigned i = 0; i < t->arity(); i++) {
         args.push(termToNameless(*t->nthArgument(i), map));
@@ -109,7 +110,16 @@ static TermList formulaToNameless(Formula *formula, const VarToIndexMap& map) {
   switch (const auto conn = formula->connective()) {
     case Connective::LITERAL: {
       const Literal *lit = formula->literal();
-      ASS(lit->isEquality())
+      if (!lit->isEquality()) {
+        // an interpreted arithmetic atom $less(a, b) becomes ($less-proxy @ a @ b)
+        // (Kernel/HOL/Arithmetic.hpp)
+        Stack<TermList> args;
+        for (unsigned i = 0; i < lit->arity(); i++) {
+          args.push(termToNameless(*lit->nthArgument(i), map));
+        }
+        auto appTerm = HOL::arith::proxyApplication(lit, args);
+        return lit->polarity() ? appTerm : HOL::create::app(HOL::create::neg(), appTerm);
+      }
 
       auto lhs = termToNameless(*lit->nthArgument(0), map);
       auto rhs = termToNameless(*lit->nthArgument(1), map);
