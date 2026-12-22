@@ -121,6 +121,7 @@ bool BooleanSubtermIterator::hasNext()
       continue;
     }
     auto head = HOL::getHeadAndArgs(TermList(t), args);
+    HOL::pushInterpretedArgs(head, args);
     if(SortHelper::getResultSort(t) == AtomicSort::boolSort() && !HOL::isBool(head)){
       _next = TermList(t);
       _used = false;
@@ -164,6 +165,7 @@ const Term* FirstOrderSubtermIterator<insideLambdasToo>::next()
   }
 
   auto [head, args] = HOL::getHeadAndArgs(TermList(t));
+  HOL::pushInterpretedArgs(head, args);
 
   // the iterator should be only used after beta-eta normalization
   ASS(!head.isLambdaTerm());

@@ -40,8 +40,8 @@ ClauseIterator BoolEqToDiseq::generateClauses(Clause* cl)
   const Literal* newLit = 0;
 
   for (const auto& lit : *cl) {
-    ASS(lit->isEquality());
-    if (lit->isNegative() || !SortHelper::getEqualityArgumentSort(lit).isBoolSort()) {
+    // a non-equality literal is an interpreted arithmetic atom (Kernel/HOL/Arithmetic.hpp)
+    if (!lit->isEquality() || lit->isNegative() || !SortHelper::getEqualityArgumentSort(lit).isBoolSort()) {
       pos++;
       continue;
     }

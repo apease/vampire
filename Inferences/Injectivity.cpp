@@ -49,6 +49,9 @@ ClauseIterator Injectivity::generateClauses(Clause* premise)
     return ClauseIterator::getEmpty();
   }
 
+  if (!mainLit->isEquality()) { // a non-equality literal is an interpreted arithmetic atom (THF + TFA, Kernel/HOL/Arithmetic.hpp)
+    return ClauseIterator::getEmpty();
+  }
   auto [lhsM, rhsM] = mainLit->eqArgs();
   if (lhsM.isLambdaTerm() || rhsM.isLambdaTerm()) {
     return ClauseIterator::getEmpty();

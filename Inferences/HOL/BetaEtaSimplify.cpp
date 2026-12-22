@@ -33,6 +33,24 @@ Clause* BetaEtaSimplify::simplify(Clause* c)
   bool modified = false;
 
   for (const auto& lit : *c) {
+    if (!lit->isEquality()) {
+      // an interpreted arithmetic atom $less(a, b): its arguments may contain redexes
+      Stack<TermList> args;
+      bool changed = false;
+      for (unsigned i = 0; i < lit->arity(); i++) {
+        TermList a = *lit->nthArgument(i);
+        TermList ar = HOL::reduce::betaEtaNF(a);
+        changed = changed || ar != a;
+        args.push(ar);
+      }
+      if (changed) {
+        modified = true;
+        litStack.push(Literal::create(lit, args.begin()));
+      } else {
+        litStack.push(lit);
+      }
+      continue;
+    }
     auto [lhs,rhs] = lit->eqArgs();
 
     TermList lhsr = HOL::reduce::betaEtaNF(lhs);

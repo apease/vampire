@@ -300,10 +300,13 @@ public:
   BooleanSubtermIterator(const Term* term, bool = false)
   : _used(true), _stack(8)
   {
-    if(term->isLiteral()){
-      auto [lhs, rhs] = static_cast<const Literal*>(term)->eqArgs();
-      if(lhs.isTerm()){ _stack.push(lhs.term()); }
-      if(rhs.isTerm()){ _stack.push(rhs.term()); }
+    if (term->isLiteral()) {
+      // all arguments: both sides of an equation, or those of an interpreted
+      // arithmetic atom $less(a, b) (Kernel/HOL/Arithmetic.hpp)
+      for (unsigned i = 0; i < term->arity(); i++) {
+        TermList a = *term->nthArgument(i);
+        if (a.isTerm()) { _stack.push(a.term()); }
+      }
       return;
     }
     _stack.push(term);
@@ -331,9 +334,12 @@ public:
   : _stack(8), _added(0)
   {
     if (term->isLiteral()) {
-      auto [lhs, rhs] = static_cast<const Literal*>(term)->eqArgs();
-      if(lhs.isTerm()){ _stack.push(lhs.term()); }
-      if(rhs.isTerm()){ _stack.push(rhs.term()); }
+      // all arguments: both sides of an equation, or those of an interpreted
+      // arithmetic atom $less(a, b) (Kernel/HOL/Arithmetic.hpp)
+      for (unsigned i = 0; i < term->arity(); i++) {
+        TermList a = *term->nthArgument(i);
+        if (a.isTerm()) { _stack.push(a.term()); }
+      }
       return;
     }
     _stack.push(term);

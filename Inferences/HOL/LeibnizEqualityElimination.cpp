@@ -101,6 +101,7 @@ ClauseIterator LeibnizEqualityElimination::generateClauses(Clause* premise)
   const Literal* negLit;
 
   for (const auto& lit : *premise){
+    if (!lit->isEquality()) continue; // a non-equality literal is an interpreted arithmetic atom (THF + TFA, Kernel/HOL/Arithmetic.hpp)
     auto [lhs, rhs] = lit->eqArgs();
     if (!HOL::isBool(lhs) && !HOL::isBool(rhs)) {
       continue;

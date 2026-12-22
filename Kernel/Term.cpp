@@ -980,13 +980,15 @@ const Literal* Literal::complementaryLiteral(const Literal* l)
 
 bool Literal::isFlexFlexConstraint() const
 {
-  ASS(isEquality());
+  // in HOL, a non-equality literal is an interpreted arithmetic atom such as $less(a,b),
+  // which is never a flex-flex (or flex-rigid) constraint
+  if (!isEquality()) return false;
   return isNegative() && termArg(0).head().isVar() && termArg(1).head().isVar();
 }
 
 bool Literal::isFlexRigid() const
 {
-  ASS(isEquality());
+  if (!isEquality()) return false; // see isFlexFlexConstraint
 
   auto [lhs, rhs] = eqArgs();
   auto lhsHead = lhs.head();

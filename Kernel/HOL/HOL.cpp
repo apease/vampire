@@ -289,6 +289,22 @@ TermList HOL::getHeadAndArgs(TermList term, TermStack& args) {
   return term;
 }
 
+bool HOL::isInterpretedHead(TermList head) {
+  if (!head.isTerm()) return false;
+  const Term* t = head.term();
+  return !(t->isSpecial() || t->isSort() || t->isLiteral() || t->isApplication() || t->isLambdaTerm() ||
+           t->numTermArguments() == 0 || !env.signature->getFunction(t->functor())->interpreted());
+}
+
+bool HOL::pushInterpretedArgs(TermList head, TermStack& args) {
+  if (!isInterpretedHead(head)) return false;
+  const Term* t = head.term();
+  for (unsigned i = t->numTypeArguments(); i < t->arity(); i++) {
+    args.push(*t->nthArgument(i));
+  }
+  return true;
+}
+
 std::pair<TermList, TermStack> HOL::getHeadAndArgs(TermList term) {
   TermStack stack;
   TermList head = getHeadAndArgs(term, stack);
@@ -498,7 +514,22 @@ Stack<std::pair<TermList, HOL::UnificationInference>> HOL::getProjAndImitBinding
   Stack<std::pair<TermList, UnificationInference>> res;
 
   // imitation
-  if (headRigid.deBruijnIndex().isNone()) { // cannot imitate a bound variable
+  if (isInterpretedHead(headRigid)) {
+    // the rigid side is a first-order interpreted term f(a1, ..., ak) (Kernel/HOL/Arithmetic.hpp):
+    // imitate f itself, ^[xs]: f(F1 @ xs, ..., Fk @ xs), never copy its arguments, which
+    // may contain the rigid side's bound variables
+    const Term* f = headRigid.term();
+    auto indices = TermStack::fromIterator(
+      range(0,sortsFlex.size()).map([&](auto i) { return getDeBruijnIndex(i, sortsFlex[i]); }));
+    Stack<TermList> fargs;
+    for (unsigned i = 0; i < f->arity(); i++) {
+      TermList argSort = SortHelper::getArgSort(f, i);
+      TermList varSort = AtomicSort::arrowSort(sortsFlex, argSort);
+      fargs.push(create::app(varSort, TermList::var(freshVar++), indices));
+    }
+    TermList body(Term::create(f->functor(), fargs));
+    res.emplace(create::surroundWithLambdas(body, sortsFlex), UnificationInference::IMITATION);
+  } else if (headRigid.deBruijnIndex().isNone()) { // cannot imitate a bound variable
     res.emplace(createGeneralBinding(headRigid, sortsFlex, freshVar), UnificationInference::IMITATION);
   }
 
@@ -519,7 +550,7 @@ Stack<std::pair<TermList, HOL::UnificationInference>> HOL::getProjAndImitBinding
     TermList head = arg.head();
 
     // argument has a rigid head different to that of rhs. no point projecting
-    if (head.isTerm() && head.deBruijnIndex().isNone() && head != headRigid) {
+    if (head.isTerm() && head.deBruijnIndex().isNone() && !sameRigidHead(head, headRigid)) {
       continue;
     }
 
@@ -549,6 +580,9 @@ TermList HOL::createGeneralBinding(TermList head, const TermStack& sorts, unsign
 
 TermStack HOL::getAbstractionTerms(const Literal* lit)
 {
+  if (!lit->isEquality()) { // an interpreted arithmetic atom (Kernel/HOL/Arithmetic.hpp)
+    return TermStack();
+  }
   auto [lhs, rhs] = lit->eqArgs();
   TermList eqSort = SortHelper::getEqualityArgumentSort(lit);
 

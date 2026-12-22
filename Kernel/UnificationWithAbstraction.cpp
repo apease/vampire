@@ -254,6 +254,33 @@ Option<TermSpec> appHead(AbstractingUnifier* au, TermSpec t)
   return some(t);
 }
 
+/**
+ * Does @b t contain a De Bruijn index, following the bindings of the unifier?
+ * Read-only: unlike RobSubstitution::apply it builds no terms (which mid-unification
+ * may not be well-sorted yet).
+ */
+static bool containsLooseDBIndexDeref(AbstractingUnifier* au, TermSpec t)
+{
+  Recycled<Stack<TermSpec>> todo;
+  todo->push(t);
+  while (todo->isNonEmpty()) {
+    TermSpec cur = au->subs().derefBound(todo->pop());
+    if (cur.isVar() || cur.term.term()->isSort()) continue;
+    // outside every lambda of t, any index is loose
+    if (cur.term.deBruijnIndex().isSome()) return true;
+    if (cur.term.isLambdaTerm()) {
+      // below a lambda only indices it does not bind are loose; the set of free
+      // indices is known for shared terms (an unshared one is not entered)
+      if (cur.term.term()->shared() && cur.term.containsLooseDBIndex()) return true;
+      continue;
+    }
+    for (unsigned i = 0; i < cur.nAllArgs(); i++) {
+      todo->push(cur.anyArg(i));
+    }
+  }
+  return false;
+}
+
 Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpec t1, TermSpec t2, bool funcExt)
 {
   DEBUG_UNIFY(0, "hol uwa unifying ", t1, " =?= ", t2, " w.r.t. ", *au);
@@ -266,6 +293,17 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
   // sorts should be unified as usual
   if (t1.isSort() || t2.isSort()) {
     return Option<AbstractionOracle::AbstractionResult>();
+  }
+
+  // Indexing may compare terms inside lambda bodies (substitution trees decompose
+  // lambdas structurally), and the arguments of interpreted arithmetic terms open
+  // more such paths (Kernel/HOL/Arithmetic.hpp). A pair with a loose De Bruijn index
+  // is never abstracted: a constraint must not mention a loose index, so such a pair
+  // is unifiable only syntactically, and this one already failed that.
+  // (checked through the current bindings, as a substitution tree's internal
+  // variables may be bound to subterms of a lambda body)
+  if (containsLooseDBIndexDeref(au, t1) || containsLooseDBIndexDeref(au, t2)) {
+    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::NeverEqual()));
   }
 
   if (funcExt) {
@@ -291,9 +329,9 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
     return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
   }
 
-  // they cannot be DB indices as we are not dealing with lambdas
-  ASS(!h1->term.deBruijnIndex());
-  ASS(!h2->term.deBruijnIndex());
+  // they cannot be DB indices: pairs with loose indices were refused above
+  ASS_REP2(!h1->term.deBruijnIndex(), t1, t2);
+  ASS_REP2(!h2->term.deBruijnIndex(), t1, t2);
 
   if (t1.sort().term.isBoolSort() && (h1->term.isProxy() || h2->term.isProxy())) {
     DEBUG_UNIFY(0, "bool constraint abstracted ", t1, " =?= ", t2);
@@ -304,8 +342,10 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
   if (h1->functor() != h2->functor()) {
     return some(AbstractionOracle::AbstractionResult(AbstractionOracle::NeverEqual()));
   }
-  ASS_EQ(h1->nTermArgs(), 0);
-  // assert that there are no term args, but to be sure unify all args
+  // only a first-order interpreted arithmetic term $sum(a, b) has term arguments here
+  // (Kernel/HOL/Arithmetic.hpp); unifying them syntactically is sound
+  ASS(h1->nTermArgs() == 0 || env.signature->getFunction(h1->functor())->interpreted());
+  // unify all args (type arguments, and the term arguments of an interpreted term)
   for (unsigned i = 0; i < h1->nAllArgs(); i++) {
     auto h1s = h1->anyArg(i);
     auto h2s = h2->anyArg(i);

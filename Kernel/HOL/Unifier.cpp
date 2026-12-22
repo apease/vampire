@@ -132,7 +132,7 @@ Option<Stack<UnificationNode*>> UnificationNode::solve()
         i++;
         continue;
       }
-      if (curr._lhead != curr._rhead) {
+      if (!HOL::sameRigidHead(curr._lhead, curr._rhead)) {
         // fail
         DEBUG("fail");
         return none<Stack<UnificationNode*>>();
@@ -191,7 +191,7 @@ bool UnificationNode::simplify()
         i++;
         continue;
       }
-      if (curr._lhead != curr._rhead) {
+      if (!HOL::sameRigidHead(curr._lhead, curr._rhead)) {
         // fail
         DEBUG("fail");
         return false;
@@ -227,8 +227,22 @@ Stack<UnificationNode::Constraint> UnificationNode::decompose(unsigned index, bo
   auto& curr = _cons[index];
   auto [lhead, largs] = HOL::getHeadAndArgs(curr._lhs);
   auto [rhead, rargs] = HOL::getHeadAndArgs(curr._rhs);
-  auto argSorts = HOL::getArgSorts(curr._lhs);
-  ASS_EQ(argSorts, HOL::getArgSorts(curr._rhs));
+  TermStack argSorts;
+  if (HOL::isInterpretedHead(lhead)) {
+    // f(a1, ..., ak) =?= f(b1, ..., bk) for an interpreted f (Kernel/HOL/Arithmetic.hpp):
+    // decompose into ai =?= bi under the common lambda prefix
+    ASS(largs.isEmpty() && rargs.isEmpty() && HOL::sameRigidHead(lhead, rhead));
+    const Term* lt = lhead.term();
+    const Term* rt = rhead.term();
+    for (unsigned j = 0; j < lt->arity(); j++) {
+      largs.push(*lt->nthArgument(j));
+      rargs.push(*rt->nthArgument(j));
+      argSorts.push(SortHelper::getArgSort(lt, j));
+    }
+  } else {
+    argSorts = HOL::getArgSorts(curr._lhs);
+    ASS_EQ(argSorts, HOL::getArgSorts(curr._rhs));
+  }
   ASS_G(largs.size(),0);
   ASS_EQ(largs.size(), rargs.size());
   ASS_EQ(largs.size(), argSorts.size());

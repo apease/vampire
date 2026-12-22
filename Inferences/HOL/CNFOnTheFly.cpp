@@ -68,6 +68,7 @@ ClauseIterator produceClauses(Clause* c, bool generating, SkolemisingFormulaInde
   static TermStack args;
 
   for (const auto& lit : *c) {
+    if (!lit->isEquality()) continue; // a non-equality literal is an interpreted arithmetic atom (THF + TFA, Kernel/HOL/Arithmetic.hpp)
     auto [lhs, rhs] = lit->eqArgs();
 
     TermList term;
@@ -385,6 +386,7 @@ Clause* IFFXORRewriterISE::simplify(Clause* c){
   static TermStack args;
 
   for (const auto& lit : *c) {
+    if (!lit->isEquality()) continue; // a non-equality literal is an interpreted arithmetic atom (THF + TFA, Kernel/HOL/Arithmetic.hpp)
     auto [lhs, rhs] = lit->eqArgs();
     TermList term;
     TermList boolVal;

@@ -50,6 +50,24 @@ std::string toString(const Term &term, bool mightNeedParens);
 
 TermList matrix(TermList t);
 TermList getHeadAndArgs(TermList term, TermStack &args);
+
+/**
+ * If @b head is a first-order interpreted arithmetic term $sum(a, b) (the one kind
+ * of non-applicative term with term arguments, see Kernel/HOL/Arithmetic.hpp),
+ * push its term arguments onto @b args and return true.
+ */
+bool pushInterpretedArgs(TermList head, TermStack& args);
+
+/** Is @b t a first-order interpreted arithmetic term with term arguments, $sum(a, b)? */
+bool isInterpretedHead(TermList t);
+
+/** Rigid heads @b a and @b b agree: equal, or interpreted terms with the same functor. */
+inline bool sameRigidHead(TermList a, TermList b) {
+  if (isInterpretedHead(a) && isInterpretedHead(b)) {
+    return a.term()->functor() == b.term()->functor();
+  }
+  return a == b;
+}
 std::pair<TermList, TermStack> getHeadAndArgs(TermList term);
 
 TermList getNthArg(TermList arrowSort, unsigned argNum);

@@ -65,6 +65,8 @@ ClauseIterator Cases::generateClauses(Clause* premise)
     })
     // filter out top-level terms
     .filter([](pair<const Literal*, TermList> arg) {
+      // an interpreted arithmetic atom has no top-level boolean term
+      if (!arg.first->isEquality()) return true;
       auto [lhs, rhs] = arg.first->eqArgs();
       return lhs != arg.second && rhs != arg.second;
     })
