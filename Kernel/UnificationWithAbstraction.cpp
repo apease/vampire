@@ -285,6 +285,19 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
 {
   DEBUG_UNIFY(0, "hol uwa unifying ", t1, " =?= ", t2, " w.r.t. ", *au);
 
+  // Indexing may compare terms inside lambda bodies (substitution trees decompose
+  // lambdas structurally, and their internal variables can be bound to subterms of a
+  // body), and the arguments of interpreted arithmetic terms open more such paths
+  // (Kernel/HOL/Arithmetic.hpp). A constraint must never mention a loose De Bruijn
+  // index, so such a pair is refused instead of abstracted; syntactic decomposition
+  // of these pairs is unaffected.
+  auto abstractPair = [&]() {
+    if (containsLooseDBIndexDeref(au, t1) || containsLooseDBIndexDeref(au, t2)) {
+      return some(AbstractionOracle::AbstractionResult(AbstractionOracle::NeverEqual()));
+    }
+    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+  };
+
   // these come from failed occurs checks, do not abstract
   if (t1.isVar() || t2.isVar()) {
     return Option<AbstractionOracle::AbstractionResult>();
@@ -295,47 +308,36 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
     return Option<AbstractionOracle::AbstractionResult>();
   }
 
-  // Indexing may compare terms inside lambda bodies (substitution trees decompose
-  // lambdas structurally), and the arguments of interpreted arithmetic terms open
-  // more such paths (Kernel/HOL/Arithmetic.hpp). A pair with a loose De Bruijn index
-  // is never abstracted: a constraint must not mention a loose index, so such a pair
-  // is unifiable only syntactically, and this one already failed that.
-  // (checked through the current bindings, as a substitution tree's internal
-  // variables may be bound to subterms of a lambda body)
-  if (containsLooseDBIndexDeref(au, t1) || containsLooseDBIndexDeref(au, t2)) {
-    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::NeverEqual()));
-  }
 
   if (funcExt) {
     if (t1.sort().term.isArrowSort()) {
-      return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+      return abstractPair();
     }
   }
 
   // TODO deal with lambdas
   if (t1.term.isLambdaTerm() || t2.term.isLambdaTerm()) {
-    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+    return abstractPair();
   }
 
   auto h1 = appHead(au, t1);
   auto h2 = appHead(au, t2);
   if (h1.isNone() || h2.isNone()) {
-    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+    return abstractPair();
   }
   DEBUG_UNIFY(0, "app heads ", h1, ", ", h2);
 
   // we abstract flex-rigid and flex-flex pairs
   if (h1->isVar() || h2->isVar()) {
-    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+    return abstractPair();
   }
 
-  // they cannot be DB indices: pairs with loose indices were refused above
-  ASS_REP2(!h1->term.deBruijnIndex(), t1, t2);
-  ASS_REP2(!h2->term.deBruijnIndex(), t1, t2);
+  // a head may be a De Bruijn index (a pair inside a lambda body): it is rigid, so
+  // equal indices decompose below and different heads never unify
 
   if (t1.sort().term.isBoolSort() && (h1->term.isProxy() || h2->term.isProxy())) {
     DEBUG_UNIFY(0, "bool constraint abstracted ", t1, " =?= ", t2);
-    return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
+    return abstractPair();
   }
 
   // if functors are different, don't abstract
