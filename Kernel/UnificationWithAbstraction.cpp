@@ -1355,8 +1355,19 @@ Option<AbstractionOracle::AbstractionResult> AbstractionOracle::tryAbstract(Abst
         auto h = appHead(au, d);
         return h.isSome() && h->isVar();
       };
+      // a term side must have an arithmetic sort syntactically: for a polymorphic term
+      // such as vEPSILON @ X0 @ X1 (the choice axiom) X0 may be bound to $int, but ALASCA
+      // builds its sums from the raw subterm, giving the ill-sorted -1 * (vEPSILON @ X0 @ X1)
+      auto arithSorted = [&](TermSpec const& t) {
+        auto d = au->subs().derefBound(t);
+        if (d.isVar()) { return true; }
+        auto s = d.sort();
+        return s.isTerm() && (s.term == AtomicSort::intSort() || s.term == AtomicSort::rationalSort() ||
+                              s.term == AtomicSort::realSort());
+      };
       bool sorts = (t1.isTerm() && t1.isSort()) || (t2.isTerm() && t2.isSort());
       if (!sorts && !flex(t1) && !flex(t2) && (alascaInterpretedTop(*au, t1) || alascaInterpretedTop(*au, t2)) &&
+          arithSorted(t1) && arithSorted(t2) &&
           !containsLooseDBIndexDeref(au, t1) && !containsLooseDBIndexDeref(au, t2)) {
         return uwa_floor(*au, t1, t2, Shell::Options::UnificationWithAbstraction::ALASCA_MAIN_FLOOR);
       }

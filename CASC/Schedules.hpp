@@ -31,6 +31,8 @@ public:
   static void getCascSat2024Schedule(const Shell::Property& property, Schedule& quick);
 
   static void getCasc2025Schedule(const Shell::Property& property, Schedule& quick, Schedule& champions);
+  /** strategies for higher-order problems with TPTP arithmetic (THA), tried before the HOL schedule */
+  static void getThaSchedule(const Shell::Property& property, Schedule& quick);
   static void getCascSat2025Schedule(const Shell::Property& property, Schedule& quick, Schedule& champions);
 
   static void getSmtcomp2018Schedule(const Shell::Property& property, Schedule& quick);
