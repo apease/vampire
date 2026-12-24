@@ -97,6 +97,16 @@ void InferenceStore::TPTPProofPrinter::print()
     if(env.initiallyHasNonDefaultSorts() || env.initiallyHigherOrder()){
       out << TPTPPrinter::symbolDeclarations(proofLanguage());
     }
+    //AVATAR split names are not in the signature, and THF has no default types:
+    //declare those the proof introduces
+    if (proofLanguage() == Language::THF) {
+      for (Unit* unit : proof) {
+        if (auto name = _is->_introducedSplitNames.getPtr(unit->number())) {
+          out << Language::THF << '(' << Reference{"split_def_", unit->number()} << ','
+              << Role::TYPE << ',' << *name << ": $o)." << std::endl;
+        }
+      }
+    }
     AbstractSATProofPrinter::print();
   }
 

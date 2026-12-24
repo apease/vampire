@@ -21,6 +21,7 @@
 #include "Kernel/Formula.hpp"
 #include "Kernel/TermIterators.hpp"
 #include "Kernel/HOL/Arithmetic.hpp"
+#include "Kernel/NumTraits.hpp"
 
 using IndexVarStack = Stack<std::pair<unsigned, unsigned>>;
 using Kernel::Term;
@@ -132,6 +133,22 @@ static std::string toStringAux(const Term& term, bool mightNeedParens, IndexVarS
 
     // loose bound index
     return "db" + Int::toString(db);
+  }
+
+  // ALASCA's linear multiplication k·t is a unary symbol named after k; THF has no
+  // such symbol, so print it as the product it stands for
+  if (env.signature->getFunction(term.functor())->linMul()) {
+    ASS_EQ(term.arity(), 1);
+    auto product = Kernel::tryNumTraits([&](auto numTraits) -> Lib::Option<std::string> {
+      using NumTraits = decltype(numTraits);
+      if (auto k = NumTraits::tryLinMul(term.functor())) {
+        return Lib::some("$product @ " + termToStr(NumTraits::constantTl(*k), /*mightNeedParens=*/true, st) +
+          " @ " + termToStr(*term.nthArgument(0), /*mightNeedParens=*/true, st));
+      }
+      return Lib::Option<std::string>();
+    });
+    ASS(product.isSome());
+    return StringUtils::addParens(product.unwrap(), mightNeedParens);
   }
 
   auto [head, args] = HOL::getHeadAndArgs(TermList(&term));

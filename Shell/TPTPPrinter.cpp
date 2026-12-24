@@ -32,6 +32,7 @@
 #include "Kernel/OperatorType.hpp"
 #include "Kernel/Signature.hpp"
 #include "Kernel/Theory.hpp"
+#include "Kernel/HOL/Arithmetic.hpp"
 #include "Shell/Options.hpp"
 #include "Kernel/Unit.hpp"
 
@@ -169,10 +170,11 @@ std::ostream& TPTPPrinter::SymbolDeclarationsOutput::print(std::ostream& out) co
 namespace {
 
 /**
- * Whether a symbol needs a TPTP type declaration. Symbols with default types, interpreted
- * symbols, and the built-in and internal symbols of Vampire are not declared.
+ * Whether a symbol needs a TPTP type declaration in @b language. Interpreted symbols and
+ * the built-in and internal symbols of Vampire are not declared, nor, except in THF, are
+ * symbols with default types: THF has no default types, so there every symbol is declared.
  */
-bool needsTPTPTypeDeclaration(SymbolType type, unsigned number)
+bool needsTPTPTypeDeclaration(Language language, SymbolType type, unsigned number)
 {
   Signature& sig = *env.signature;
   switch (type) {
@@ -200,6 +202,13 @@ bool needsTPTPTypeDeclaration(SymbolType type, unsigned number)
     if (sig.getFunction(number)->type()->result().isTupleSort()) {
       return false;
     }
+    // ALASCA's k·t symbols and the curried THF arithmetic proxies are printed as the
+    // TPTP arithmetic they stand for, and the parser's pending markers are gone after
+    // parsing, so none of their names occur in the output
+    if (sig.getFunction(number)->linMul()
+        || HOL::arith::isProxy(number) || HOL::arith::isPendingMarkerSymbol(number)) {
+      return false;
+    }
     break;
   }
   case SymbolType::PRED: {
@@ -207,11 +216,16 @@ bool needsTPTPTypeDeclaration(SymbolType type, unsigned number)
     if (Theory::findTupleProjection(number, /*predicate=*/true, dummy)) {
       return false;
     }
+    // the predicate that only reserves the prefix of the AVATAR split names
+    if (!Saturation::Splitter::splPrefix.empty()
+        && Saturation::Splitter::splPrefix == sig.predicateName(number) + "_") {
+      return false;
+    }
     break;
   }
   }
   const Signature::Symbol* symbol = env.signature->getSymbol(type, number);
-  return !symbol->interpreted() && !symbol->type()->isAllDefault();
+  return !symbol->interpreted() && (language == Language::THF || !symbol->type()->isAllDefault());
 }
 
 /** The declarations of the first @b count symbols of @b type that need one.
@@ -220,7 +234,7 @@ void printSymbolDeclarationsOfType(std::ostream& out, Language language, SymbolT
     unsigned count, const char* namePrefix)
 {
   for (unsigned number = 0; number < count; ++number) {
-    if (!needsTPTPTypeDeclaration(type, number)) {
+    if (!needsTPTPTypeDeclaration(language, type, number)) {
       continue;
     }
     const Signature::Symbol* symbol = env.signature->getSymbol(type, number);

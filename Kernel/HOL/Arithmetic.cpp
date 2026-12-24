@@ -331,6 +331,11 @@ bool isPendingMarker(TermList t)
          pendingNames.count(t.term()->functor());
 }
 
+bool isPendingMarkerSymbol(unsigned functor)
+{
+  return pendingNames.count(functor);
+}
+
 std::string pendingName(TermList t)
 {
   ASS(isPendingMarker(t));

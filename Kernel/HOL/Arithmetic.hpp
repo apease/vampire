@@ -44,6 +44,8 @@ bool isArithName(const std::string& name);
 /** The pending marker for the arithmetic symbol @b name (see isArithName). */
 TermList pendingMarker(const std::string& name);
 bool isPendingMarker(TermList t);
+/** Is @b functor the symbol of a pending marker? */
+bool isPendingMarkerSymbol(unsigned functor);
 std::string pendingName(TermList t);
 
 /**

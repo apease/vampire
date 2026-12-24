@@ -26,9 +26,7 @@
 #include "Lib/StringUtils.hpp"
 
 #include "Term.hpp"
-#if NICE_THEORY_OUTPUT
 #include "Kernel/NumTraits.hpp"
-#endif
 
 #include "HOL/SubtermReplacer.hpp"
 
@@ -618,6 +616,19 @@ std::string Term::prefixToString(bool mightNeedParens) const
       } else {
         name = asSort->typeConName();
       }
+    } else if (env.signature->getFunction(_functor)->linMul()) {
+      // ALASCA's linear multiplication k·t is a unary symbol named after k; TPTP has
+      // no such symbol, so print it as the product it stands for
+      ASS_EQ(arity(), 1);
+      auto coefficient = Kernel::tryNumTraits([&](auto numTraits) -> Option<std::string> {
+        using NumTraits = decltype(numTraits);
+        if (auto k = NumTraits::tryLinMul(_functor)) {
+          return some(NumTraits::constantTl(*k).toString());
+        }
+        return Option<std::string>();
+      });
+      ASS(coefficient.isSome());
+      return "$product(" + coefficient.unwrap() + ",";
     } else {
       name = functionName();
     }
