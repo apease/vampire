@@ -299,16 +299,11 @@ Option<AbstractionOracle::AbstractionResult> hol(AbstractingUnifier* au, TermSpe
 {
   DEBUG_UNIFY(0, "hol uwa unifying ", t1, " =?= ", t2, " w.r.t. ", *au);
 
-  // Indexing may compare terms inside lambda bodies (substitution trees decompose
-  // lambdas structurally, and their internal variables can be bound to subterms of a
-  // body), and the arguments of interpreted arithmetic terms open more such paths
-  // (Kernel/HOL/Arithmetic.hpp). A constraint must never mention a loose De Bruijn
-  // index, so such a pair is refused instead of abstracted; syntactic decomposition
-  // of these pairs is unaffected.
+  // A constraint may mention a loose De Bruijn index, as when indexing compares terms
+  // inside lambda bodies; the higher-order unifier treats such an index as rigid
+  // (UnitTests/HOL/tHOL_Unifier.cpp, success_13). Interpreted arithmetic terms need
+  // no exception: TermSharing records the free indices of their arguments.
   auto abstractPair = [&]() {
-    if (containsLooseDBIndexDeref(au, t1) || containsLooseDBIndexDeref(au, t2)) {
-      return some(AbstractionOracle::AbstractionResult(AbstractionOracle::NeverEqual()));
-    }
     return some(AbstractionOracle::AbstractionResult(AbstractionOracle::EqualIf().constr(UnificationConstraint(t1, t2, t1.sort()))));
   };
 
