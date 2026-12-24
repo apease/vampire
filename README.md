@@ -1,8 +1,16 @@
 [![License: BSD](https://img.shields.io/badge/License-BSD%203--Clause-blue.svg)](https://opensource.org/licenses/BSD-3-Clause)
 ![CI](https://github.com/vprover/vampire/workflows/CI/badge.svg)
 
-# Vampire
-This is the main source repository of the [Vampire](https://vprover.github.io) project, an advanced tool for automated reasoning.
+# Vampire (personal fork)
+
+> [!IMPORTANT]
+> **This is a personal fork, not the main Vampire repository.**
+> The main repository is **[vprover/vampire](https://github.com/vprover/vampire)**: get releases, report issues and send pull requests there.
+> This fork holds experimental work, mainly TPTP arithmetic in higher-order (THF) problems on the [`thf-arith`](https://github.com/apease/vampire/tree/thf-arith) branch. It is not supported by the Vampire developers.
+
+The rest of this file is the main repository's README, unchanged.
+
+[Vampire](https://vprover.github.io) is an advanced tool for automated reasoning; its main source repository is [vprover/vampire](https://github.com/vprover/vampire).
 The following is for end-users of Vampire: new developers should read the [wiki](https://github.com/vprover/vampire/wiki) as well.
 
 ## Licensing
